@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciador de Fichas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+        }
+        [contenteditable="true"]:hover {
+            background-color: #f8f9fa;
+        }
+        [contenteditable="true"]:focus {
+            background-color: #ffffff;
+            box-shadow: 0 0 0 2px #a3bffa;
+        }
+        /* Estilos para as abas */
+        .tab {
+            transition: all 0.3s ease;
+        }
+        .tab.active {
+            border-color: #3b82f6;
+            color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        /* Estilos para a ficha */
+        .component-instance {
+            max-height: 85vh;
+            overflow-y: auto;
+            position: relative; /* Necessário para posicionar o botão de remover */
+        }
+        /* Ocultar a barra de rolagem */
+        .component-instance::-webkit-scrollbar {
+            display: none; /* Chrome, Safari, Opera */
+        }
+        .component-instance {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+        .is-defeated {
+            border-color: #ef4444 !important; /* red-500 */
+            background-color: #fee2e2 !important; /* red-100 */
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <!-- Container das Abas -->
+        <div class="flex items-center border-b border-gray-300 mb-6 flex-wrap">
+            <div id="tabs-container" class="flex items-center gap-2">
+                <!-- Abas serão injetadas aqui -->
+            </div>
+            <button id="add-tab-btn" class="ml-2 p-2 rounded-full text-gray-500 hover:bg-gray-200 hover:text-blue-600 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+            </button>
+            <button id="load-tab-btn" class="ml-4 p-2 rounded-lg text-gray-600 bg-white border border-gray-300 hover:bg-gray-100 transition-colors flex items-center gap-2 text-sm font-semibold">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+                Carregar Aba
+            </button>
+            <input type="file" id="load-tab-input" class="hidden" accept=".json">
+        </div>
+
+        <!-- Container do Conteúdo das Abas -->
+        <div id="content-container">
+            <!-- Conteúdo das abas será injetado aqui -->
+        </div>
+    </div>
+
+
+    <!-- TEMPLATE DO COMPONENTE DE FICHA -->
+    <template id="saqueador-template">
+        <div class="bg-white p-8 rounded-lg shadow-md w-full border-2 border-gray-200 component-instance transition-colors">
+            <button data-role="remove-component" class="absolute top-3 right-3 text-gray-400 hover:text-red-600 rounded-full w-7 h-7 flex items-center justify-center text-2xl transition-colors z-10">&times;</button>
+            
+            <!-- Título, Retrato e Patamar -->
+            <div class="flex items-start justify-between gap-6 mb-4">
+                <!-- Character Info -->
+                <div>
+                    <h1 class="text-4xl font-bold tracking-wider uppercase" contenteditable="true">SAQUEADOR</h1>
+                    <p class="text-lg text-gray-600 mb-2" contenteditable="true">Comum (1º patamar)</p>
+                    <p class="text-md text-gray-800 italic" contenteditable="true">Um lutador ágil armado com dardos.</p>
+                </div>
+                <!-- Right side group: Marcadores and Portrait -->
+                <div class="flex items-start gap-4">
+                    <!-- Marcadores -->
+                    <div class="text-center pt-2">
+                         <span class="font-semibold text-sm block">Marcadores</span>
+                         <div class="inline-flex items-center group mt-1">
+                            <span data-id="marcadores-value" class="font-bold text-lg w-8 text-center">0</span>
+                            <div class="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity ml-1">
+                                <button data-role="value-btn" data-action="increase" class="h-4 w-4 flex items-center justify-center text-gray-500 hover:text-black">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" /></svg>
+                                </button>
+                                <button data-role="value-btn" data-action="decrease" class="h-4 w-4 flex items-center justify-center text-gray-500 hover:text-black">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Portrait Upload -->
+                    <div class="w-28 h-28 flex-shrink-0">
+                        <label data-id="profile-upload-label" class="cursor-pointer block w-full h-full border-2 border-dashed border-gray-300 rounded-lg flex justify-center items-center text-gray-400 hover:border-blue-500 hover:text-blue-500 transition-colors relative overflow-hidden">
+                            <img data-id="profile-image" src="" class="w-full h-full object-cover absolute hidden" alt="Retrato do Personagem">
+                            <div data-id="upload-placeholder" class="text-center transition-opacity">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                <span class="text-xs mt-1 block">Adicionar Retrato</span>
+                            </div>
+                        </label>
+                        <input type="file" data-id="profile-upload-input" class="hidden" accept="image/*">
+                    </div>
+                </div>
+            </div>
+            <!-- Motivações e Táticas -->
+            <div class="text-md mb-2 flex items-center flex-wrap gap-x-1">
+                <span class="font-semibold">Motivações e táticas:</span>
+                <span data-id="motivacoes-container">
+                    <span class="relative group inline-block deletable-item"><span contenteditable="true" class="pr-5">flanquear</span><button class="delete-btn absolute top-1/2 right-0 -translate-y-1/2 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity text-2xl leading-none">&times;</button></span>,
+                    <span class="relative group inline-block deletable-item"><span contenteditable="true" class="pr-5">saquear</span><button class="delete-btn absolute top-1/2 right-0 -translate-y-1/2 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity text-2xl leading-none">&times;</button></span>,
+                    <span class="relative group inline-block deletable-item"><span contenteditable="true" class="pr-5">pilhar</span><button class="delete-btn absolute top-1/2 right-0 -translate-y-1/2 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity text-2xl leading-none">&times;</button></span>,
+                    <span class="relative group inline-block deletable-item"><span contenteditable="true" class="pr-5">lucrar</span><button class="delete-btn absolute top-1/2 right-0 -translate-y-1/2 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity text-2xl leading-none">&times;</button></span>
+                </span>
+            </div>
+            <div class="mb-4">
+                <button data-role="add-motivacao" class="text-sm bg-gray-200 text-gray-700 font-semibold py-1 px-3 rounded-lg hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50 transition-colors duration-300">+ Adicionar</button>
+            </div>
+            <hr class="my-4 border-gray-300">
+            <!-- Atributos Principais -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center mb-4">
+                <div><span class="font-semibold">Dificuldade:</span> <span contenteditable="true">12</span></div>
+                <div><span class="font-semibold">Limiares:</span> <span contenteditable="true">5</span>/<span contenteditable="true">9</span></div>
+                <div><div class="inline-flex items-center group"><span class="font-semibold mr-2">PV:</span><span data-id="pv-value" contenteditable="true" class="w-8 text-center">3</span><div class="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity ml-1"><button data-role="value-btn" data-action="increase" class="h-4 w-4 flex items-center justify-center text-gray-500 hover:text-black"><svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" /></svg></button><button data-role="value-btn" data-action="decrease" class="h-4 w-4 flex items-center justify-center text-gray-500 hover:text-black"><svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg></button></div></div></div>
+                <div><div class="inline-flex items-center group"><span class="font-semibold mr-2">PF:</span><span data-id="pf-value" contenteditable="true" class="w-8 text-center">3</span><div class="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity ml-1"><button data-role="value-btn" data-action="increase" class="h-4 w-4 flex items-center justify-center text-gray-500 hover:text-black"><svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" /></svg></button><button data-role="value-btn" data-action="decrease" class="h-4 w-4 flex items-center justify-center text-gray-500 hover:text-black"><svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg></button></div></div></div>
+            </div>
+            <!-- Ataque --><div class="text-md mb-4 flex items-center flex-wrap gap-x-2"><span class="font-semibold">ATQ:</span> <span contenteditable="true" title="bônus">+1</span><span class="text-gray-400">|</span><span contenteditable="true" title="arma+alcance">Dardo: Próximo</span><span class="text-gray-400">|</span><span contenteditable="true" title="dano">1d6+2 fís</span></div><hr class="my-4 border-gray-300">
+            <!-- Experiências -->
+            <div class="text-md mb-2 flex items-center flex-wrap gap-x-1">
+                <span class="font-semibold">Experiências:</span>
+                <span data-id="experiencias-container"><span class="relative group inline-block deletable-item"><span contenteditable="true" class="pr-5">Camuflagem +2</span><button class="delete-btn absolute top-1/2 right-0 -translate-y-1/2 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity text-2xl leading-none">&times;</button></span></span>
+            </div>
+            <div class="mb-4">
+                <button data-role="add-experiencia" class="text-sm bg-gray-200 text-gray-700 font-semibold py-1 px-3 rounded-lg hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50 transition-colors duration-300">+ Adicionar</button>
+            </div>
+            <hr class="my-4 border-gray-300">
+            <!-- Habilidades -->
+            <h2 class="text-2xl font-bold tracking-wider uppercase mb-3">HABILIDADES</h2>
+            <div data-id="habilidades-container" class="space-y-4">
+                <div class="relative group deletable-item"><div contenteditable="true" class="pr-6"><span class="font-bold">Distanciar (passiva):</span> após fazer um ataque padrão, o saqueador pode se mover para qualquer ponto em alcance Distante.</div><button class="delete-btn absolute top-1 right-0 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity text-2xl leading-none">&times;</button></div>
+                <div class="relative group deletable-item"><div contenteditable="true" class="pr-6"><span class="font-bold">Recuar (reação):</span> quando uma criatura fica Corpo a Corpo para fazer um ataque no saqueador, você pode marcar <span class="font-bold">1 Ponto de Fadiga</span> antes do teste de ataque para se mover para um ponto em alcance Próximo e fazer um ataque contra a criatura. Se acertar, o alvo sofre <span class="font-bold">1d10+2</span> pontos de dano físico.</div><button class="delete-btn absolute top-1 right-0 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity text-2xl leading-none">&times;</button></div>
+            </div>
+            <!-- Botões de Ação -->
+            <div class="mt-6 flex justify-between items-center">
+                <button data-role="add-habilidade" class="bg-blue-600 text-white font-semibold py-2 px-5 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 transition-colors duration-300">Adicionar Habilidade</button>
+                <div class="flex items-center gap-2">
+                    <div class="text-sm font-semibold text-gray-600">
+                        Mon ID: <span data-id="monster-id">1</span>
+                    </div>
+                     <button data-role="duplicate-component" title="Duplicar Ficha" class="bg-gray-200 text-gray-700 font-semibold p-2 rounded-lg hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50 transition-colors duration-300 text-xl">
+                        📚
+                    </button>
+                </div>
+            </div>
+        </div>
+    </template>
+
+
+    <script>
+        let monsterIdCounter = 0;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const tabsContainer = document.getElementById('tabs-container');
+            const contentContainer = document.getElementById('content-container');
+            const addTabBtn = document.getElementById('add-tab-btn');
+            const loadTabBtn = document.getElementById('load-tab-btn');
+            const loadTabInput = document.getElementById('load-tab-input');
+            const saqueadorTemplate = document.getElementById('saqueador-template');
+
+            let tabCounter = 0;
+
+            const createNewTab = (name = null) => {
+                tabCounter++;
+                const tabId = `tab-${tabCounter}`;
+                const tabName = name || `Combate ${tabCounter}`;
+
+                // Create Tab
+                const tab = document.createElement('div');
+                tab.className = 'tab flex items-center gap-2 py-2 px-4 border-b-2 border-transparent cursor-pointer hover:bg-gray-100';
+                tab.dataset.tabId = tabId;
+                tab.innerHTML = `
+                    <span contenteditable="true" class="outline-none focus:bg-white focus:shadow-inner px-1 rounded-sm">${tabName}</span>
+                    <button class="remove-tab-btn text-gray-400 hover:text-red-600 rounded-full w-5 h-5 flex items-center justify-center">&times;</button>
+                `;
+                tabsContainer.appendChild(tab);
+
+                // Create Tab Content
+                const content = document.createElement('div');
+                content.id = tabId;
+                content.className = 'tab-content p-4';
+                content.innerHTML = `
+                    <div class="text-center flex items-center justify-center gap-4 mb-6">
+                        <button class="add-component-btn bg-green-600 text-white font-semibold py-2 px-5 rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50 transition-colors duration-300">
+                            Adicionar Ficha
+                        </button>
+                        <button class="save-tab-btn bg-indigo-600 text-white font-semibold py-2 px-5 rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-opacity-50 transition-colors duration-300">
+                            Salvar Aba
+                        </button>
+                    </div>
+                    <div class="components-grid grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Fichas serão adicionadas aqui -->
+                    </div>
+                `;
+                contentContainer.appendChild(content);
+
+                content.querySelector('.save-tab-btn').addEventListener('click', saveCurrentTab);
+                
+                return { tab, content };
+            };
+
+            const switchTab = (tabId) => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                const tab = document.querySelector(`.tab[data-tab-id="${tabId}"]`);
+                const content = document.getElementById(tabId);
+                if (tab) tab.classList.add('active');
+                if (content) content.classList.add('active');
+            };
+
+            const removeTab = (tabId) => {
+                 const tabToRemove = document.querySelector(`.tab[data-tab-id="${tabId}"]`);
+                 const contentToRemove = document.getElementById(tabId);
+                 if(!tabToRemove || !contentToRemove) return;
+                 const wasActive = tabToRemove.classList.contains('active');
+                 const prevSibling = tabToRemove.previousElementSibling;
+                 const nextSibling = tabToRemove.nextElementSibling;
+                 tabToRemove.remove();
+                 contentToRemove.remove();
+                 if(wasActive) {
+                    if (prevSibling) switchTab(prevSibling.dataset.tabId);
+                    else if (nextSibling) switchTab(nextSibling.dataset.tabId);
+                 }
+            };
+            
+            const addComponentToTab = (container) => {
+                monsterIdCounter++;
+                const componentClone = saqueadorTemplate.content.cloneNode(true);
+                const componentInstance = componentClone.querySelector('.component-instance');
+                componentInstance.querySelector('[data-id="monster-id"]').textContent = monsterIdCounter;
+                initializeComponent(componentInstance);
+                container.appendChild(componentInstance);
+            };
+
+            const saveCurrentTab = () => {
+                const activeTab = document.querySelector('.tab.active');
+                const activeContent = document.querySelector('.tab-content.active');
+                if (!activeTab || !activeContent) {
+                    alert('Nenhuma aba ativa para salvar.');
+                    return;
+                }
+                const tabName = activeTab.querySelector('span[contenteditable="true"]').textContent.trim();
+                const fichasGrid = activeContent.querySelector('.components-grid');
+                const fichasHTML = fichasGrid.innerHTML;
+                const dataToSave = {
+                    tabName: tabName,
+                    fichasHTML: fichasHTML,
+                    monsterIdCounter: monsterIdCounter 
+                };
+                const blob = new Blob([JSON.stringify(dataToSave, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${tabName.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            };
+
+            // Event Listeners
+            addTabBtn.addEventListener('click', () => {
+                const { tab } = createNewTab();
+                switchTab(tab.dataset.tabId);
+            });
+            
+            loadTabBtn.addEventListener('click', () => loadTabInput.click());
+
+            loadTabInput.addEventListener('change', (event) => {
+                const file = event.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        if (!data.tabName || typeof data.fichasHTML === 'undefined') {
+                            throw new Error('Arquivo JSON inválido ou faltando dados.');
+                        }
+                        if (data.monsterIdCounter && data.monsterIdCounter > monsterIdCounter) {
+                            monsterIdCounter = data.monsterIdCounter;
+                        }
+                        const { tab, content } = createNewTab(data.tabName);
+                        const grid = content.querySelector('.components-grid');
+                        grid.innerHTML = data.fichasHTML;
+                        grid.querySelectorAll('.component-instance').forEach(component => {
+                            initializeComponent(component);
+                        });
+                        switchTab(tab.dataset.tabId);
+                    } catch (error) {
+                        console.error('Erro ao carregar o arquivo:', error);
+                        alert(`Erro ao carregar o arquivo: ${error.message}`);
+                    } finally {
+                        event.target.value = null;
+                    }
+                };
+                reader.readAsText(file);
+            });
+            
+            tabsContainer.addEventListener('click', (e) => {
+                const tab = e.target.closest('.tab');
+                const removeBtn = e.target.closest('.remove-tab-btn');
+                if (removeBtn) removeTab(tab.dataset.tabId);
+                else if (tab) switchTab(tab.dataset.tabId);
+            });
+
+            contentContainer.addEventListener('click', (e) => {
+                const addBtn = e.target.closest('.add-component-btn');
+                if (addBtn) {
+                    const grid = addBtn.closest('.tab-content').querySelector('.components-grid');
+                    addComponentToTab(grid);
+                }
+            });
+
+            // Start with one tab
+            const { tab } = createNewTab();
+            switchTab(tab.dataset.tabId);
+        });
+
+
+        // COMPONENT FUNCTIONS
+        function initializeComponent(component) {
+            
+            // Image upload logic
+            const profileUploadInput = component.querySelector('[data-id="profile-upload-input"]');
+            const profileImage = component.querySelector('[data-id="profile-image"]');
+            const uploadPlaceholder = component.querySelector('[data-id="upload-placeholder"]');
+            
+            component.querySelector('[data-id="profile-upload-label"]').addEventListener('click', (e) => {
+                 if(e.target.closest('input')) return;
+                 profileUploadInput.click();
+            });
+            
+            profileUploadInput.addEventListener('change', (event) => {
+                const file = event.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        profileImage.src = e.target.result;
+                        profileImage.classList.remove('hidden');
+                        uploadPlaceholder.classList.add('hidden');
+                    }
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            // "Defeated" status logic
+            const pvValueSpan = component.querySelector('[data-id="pv-value"]');
+            const checkDefeatedStatus = () => {
+                const currentValue = parseInt(pvValueSpan.textContent, 10);
+                if (!isNaN(currentValue) && currentValue <= 0) {
+                    component.classList.add('is-defeated');
+                } else {
+                    component.classList.remove('is-defeated');
+                }
+            };
+            pvValueSpan.addEventListener('input', checkDefeatedStatus);
+
+            // Click handler for all component actions
+            component.addEventListener('click', (e) => {
+                const valueButton = e.target.closest('button[data-role="value-btn"]');
+                const deleteButton = e.target.closest('.delete-btn');
+                const removeComponentButton = e.target.closest('[data-role="remove-component"]');
+                const duplicateButton = e.target.closest('[data-role="duplicate-component"]');
+
+                if (removeComponentButton) { component.remove(); return; }
+                
+                if (duplicateButton) {
+                    monsterIdCounter++;
+                    const newComponent = component.cloneNode(true);
+                    newComponent.querySelector('[data-id="monster-id"]').textContent = monsterIdCounter;
+                    const clonedInput = newComponent.querySelector('[data-id="profile-upload-input"]');
+                    if (clonedInput) clonedInput.value = "";
+                    initializeComponent(newComponent);
+                    component.after(newComponent);
+                    return;
+                }
+
+                if (valueButton) {
+                    e.preventDefault();
+                    const action = valueButton.dataset.action;
+                    const targetSpan = valueButton.closest('.group').querySelector('span[data-id]');
+                    if (targetSpan) {
+                        let currentValue = parseInt(targetSpan.textContent, 10);
+                        if (isNaN(currentValue)) currentValue = 0;
+                        if (action === 'increase') currentValue++;
+                        else if (action === 'decrease') currentValue--;
+                        targetSpan.textContent = currentValue;
+                        if (targetSpan.dataset.id === 'pv-value') {
+                            checkDefeatedStatus();
+                        }
+                    }
+                } 
+                else if (deleteButton) {
+                    const itemToDelete = deleteButton.closest('.deletable-item');
+                    if (!itemToDelete) return;
+                    const parentContainer = itemToDelete.parentElement;
+                    const isCommaSeparated = parentContainer.dataset.id === 'experiencias-container' || parentContainer.dataset.id === 'motivacoes-container';
+                    if (isCommaSeparated) {
+                        const nextNode = itemToDelete.nextSibling;
+                        if (nextNode && nextNode.nodeType === Node.TEXT_NODE && nextNode.textContent.startsWith(',')) nextNode.remove();
+                        else {
+                            const prevNode = itemToDelete.previousSibling;
+                            if (prevNode && prevNode.nodeType === Node.TEXT_NODE && prevNode.textContent.trim().endsWith(',')) prevNode.remove();
+                        }
+                    }
+                    itemToDelete.remove();
+                }
+            });
+            
+            // Function to add comma-separated items
+            const addCommaSeparatedItem = (container, placeholder = 'Nova') => {
+                if (container.children.length > 0 && container.textContent.trim() !== '') {
+                    container.appendChild(document.createTextNode(', '));
+                }
+                const newItem = document.createElement('span');
+                newItem.className = 'relative group inline-block deletable-item';
+                newItem.innerHTML = `<span contenteditable="true" class="pr-5">${placeholder}</span><button class="delete-btn absolute top-1/2 right-0 -translate-y-1/2 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity text-2xl leading-none">&times;</button>`;
+                container.appendChild(newItem);
+                newItem.querySelector('[contenteditable="true"]').focus();
+            };
+
+            component.querySelector('[data-role="add-motivacao"]').addEventListener('click', () => addCommaSeparatedItem(component.querySelector('[data-id="motivacoes-container"]'), 'tática'));
+            component.querySelector('[data-role="add-experiencia"]').addEventListener('click', () => addCommaSeparatedItem(component.querySelector('[data-id="experiencias-container"]'), 'Nova'));
+            component.querySelector('[data-role="add-habilidade"]').addEventListener('click', () => {
+                const container = component.querySelector('[data-id="habilidades-container"]');
+                const newSkill = document.createElement('div');
+                newSkill.className = 'relative group deletable-item';
+                newSkill.innerHTML = `<div contenteditable="true" class="pr-6"><span class="font-bold">Nova Habilidade:</span> Descreva a nova habilidade aqui...</div><button class="delete-btn absolute top-1 right-0 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity text-2xl leading-none">&times;</button>`;
+                container.appendChild(newSkill);
+                newSkill.querySelector('[contenteditable="true"]').focus();
+            });
+        }
+    </script>
+
+</body>
+</html>
+
